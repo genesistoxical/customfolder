@@ -133,13 +133,14 @@ const svgTemplates = {
   `,
 };
 
-function Draw() {
+function Draw(showSelection = true, callback = null) {
   const templateFn = svgTemplates[currentSvgName];
   if (!templateFn) return;
 
   const svgBlob = new Blob([templateFn(svgColor)], { type: "image/svg+xml" });
   const url = URL.createObjectURL(svgBlob);
   const bg = new Image();
+  
   bg.onload = () =>
   {
     ctx.clearRect(0, 0, canvas.width, canvas.height);
@@ -153,7 +154,7 @@ function Draw() {
       ctx.rotate(obj.rotation || 0);
       ctx.drawImage(obj.img, -obj.width / 2, -obj.height / 2, obj.width, obj.height);
 
-      if (obj === selectedImage)
+      if (showSelection && obj === selectedImage)
 	  {
         // Borde para indicar la imagen seleccionada
         ctx.lineWidth = 2;
@@ -172,36 +173,12 @@ function Draw() {
       }
       ctx.restore();
     }
+	
     URL.revokeObjectURL(url);
-  };
-  bg.src = url;
-}
-
-// Evita que al guardar el icono, se vea la selección
-function DrawWithoutSelection(callback)
-{
-  const templateFn = svgTemplates[currentSvgName];
-  if (!templateFn) return;
-
-  const svgBlob = new Blob([templateFn(svgColor)], { type: "image/svg+xml" });
-  const url = URL.createObjectURL(svgBlob);
-  const bg = new Image();
-  bg.onload = () =>
-  {
-    ctx.clearRect(0, 0, canvas.width, canvas.height);
-    ctx.drawImage(bg, 0, 0);
-
-    for (const obj of images)
-	{
-      ctx.save();
-      const cx = obj.x + obj.width / 2, cy = obj.y + obj.height / 2; ctx.translate(cx, cy); ctx.rotate(obj.rotation || 0);
-      ctx.drawImage(obj.img, -obj.width / 2, -obj.height / 2, obj.width, obj.height);
-      ctx.restore();
-    }
-
-    URL.revokeObjectURL(url);
-    if (callback) callback();
-  };
+	if (callback) callback();
+	
+  }; 
+  
   bg.src = url;
 }
 
@@ -226,17 +203,8 @@ function hitSelection(pos)
 
 function drawInRotate(point, obj)
 {
-  const cx = obj.x + obj.width / 2;
-  const cy = obj.y + obj.height / 2;
-  const angle = -(obj.rotation || 0);
-
-  const dx = point.x - cx;
-  const dy = point.y - cy;
-
-  const x = dx * Math.cos(angle) - dy * Math.sin(angle);
-  const y = dx * Math.sin(angle) + dy * Math.cos(angle);
-
-  return (x >= -obj.width / 2 && x <= obj.width / 2 && y >= -obj.height / 2 && y <= obj.height / 2);
+  const local = toLocalCoords(point, obj);
+  return (local.x >= -obj.width / 2 && local.x <= obj.width / 2 && local.y >= -obj.height / 2 && local.y <= obj.height / 2);
 }
 
 function inHandle(obj, pos, type)
@@ -282,7 +250,7 @@ async function getPngBytesFromCanvas(canvas, size)
   const ctx = offscreen.getContext("2d");
 
   ctx.clearRect(0, 0, size, size);
-  ctx.drawImage(canvas, 0, 0, size, size); // Draw whole canvas scaled
+  ctx.drawImage(canvas, 0, 0, size, size); // Dibuja el canvas completo a escala
 
   const blob = await offscreen.convertToBlob({ type: "image/png" });
   const arrayBuffer = await blob.arrayBuffer();
@@ -296,8 +264,8 @@ async function createICO()
   const prevSelected = selectedImage;
   selectedImage = null;
 
-  // Dibuja sin selección
-  DrawWithoutSelection(async () =>
+  // Evita guardar el icono con la selección
+  Draw(false, async () =>
   {
     const iconParts = await Promise.all(sizes.map((size) => getPngBytesFromCanvas(canvas, size)));
     selectedImage = prevSelected;
@@ -570,12 +538,12 @@ duplicateBtn.addEventListener("click", () =>
   const clone = {
     ...selectedImage,
     x: selectedImage.x + 20,
-    y: selectedImage.y + 20,
-    img: selectedImage.img,
-    rotation: selectedImage.rotation,
+    y: selectedImage.y + 20
   };
+  
   images.push(clone);
   selectedImage = clone;
+  
   Draw();
 });
 

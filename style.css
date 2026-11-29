@@ -90,6 +90,7 @@ h1 {
 
 #controls {
   display: flex;
+  place-self: center;
 }
 
 #colorPicker {
