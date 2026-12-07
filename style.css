@@ -171,6 +171,10 @@ footer {
 }
 
 .circles li {
+  z-index: -1;
+}
+
+.circles li {
   position: fixed;
   display: block;
   list-style: none;
